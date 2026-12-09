@@ -45,7 +45,7 @@ export const NewsletterCTA = () => {
         >
           <span className="badge badge-primary" style={{ marginBottom: '16px' }}>
             <Sparkles size={14} />
-            <span>Join 50,000+ Students Worldwide</span>
+            <span>StudySync newsletter</span>
           </span>
 
           <h2 style={{ fontSize: '2.4rem', fontWeight: 800, marginBottom: '16px' }}>

@@ -74,7 +74,7 @@ export const Register = () => {
           </div>
           <h1 style={{ fontSize: '1.9rem', fontWeight: 800 }}>Create Your Account</h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginTop: '6px' }}>
-            Join 50,000+ students syncing study resources worldwide
+            Create your account and start syncing study resources
           </p>
         </div>
 
