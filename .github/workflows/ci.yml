@@ -14,22 +14,26 @@ jobs:
     - name: Checkout Repository
       uses: actions/checkout@v4
 
-    - name: Setup Node.js 20.x
+    # mongodb-memory-server 11 requires Node >= 20.19
+    - name: Setup Node.js 22.x
       uses: actions/setup-node@v4
       with:
-        node-version: 20
+        node-version: 22
         cache: 'npm'
         cache-dependency-path: |
           server/package-lock.json
           client/package-lock.json
 
-    - name: Install Root Dependencies
-      run: npm install --prefix server && npm install --prefix client
+    - name: Install Dependencies
+      run: npm ci --prefix server && npm ci --prefix client
 
+    - name: Syntax check (server)
+      run: find server/src server/tests server/scripts -name '*.js' -print0 | xargs -0 -n1 node --check
+
+    # Starts an in-memory MongoDB (mongodb-memory-server downloads the mongod binary on first run).
     - name: Run Backend Automated Tests
       run: npm run test --prefix server
       env:
-        PORT: 5000
         NODE_ENV: test
         JWT_SECRET: test_secure_jwt_secret_32_characters_long
 
