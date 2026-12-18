@@ -96,13 +96,13 @@ const noteSchema = new mongoose.Schema(
   }
 );
 
-// Text indexes for full-text search fallback
-noteSchema.index({
-  title: 'text',
-  description: 'text',
-  courseCode: 'text',
-  tags: 'text'
-});
+// Indexes (the earlier $text index was removed: search uses an escaped regex, never $text).
+// Course page and course-filtered search, sorted by popularity:
+noteSchema.index({ isApproved: 1, courseCode: 1, upvotesCount: -1 });
+// Default list / search ordering without a course filter (isApproved + upvotes + recency):
+noteSchema.index({ isApproved: 1, upvotesCount: -1, createdAt: -1 });
+// "Notes by author" lookups:
+noteSchema.index({ author: 1 });
 
 const Note = mongoose.models.Note || mongoose.model('Note', noteSchema);
 export default Note;

@@ -59,5 +59,8 @@ const flashcardDeckSchema = new mongoose.Schema(
   }
 );
 
+// getDecks filters on public decks or decks owned by the caller
+flashcardDeckSchema.index({ isPublic: 1, createdBy: 1 });
+
 const FlashcardDeck = mongoose.models.FlashcardDeck || mongoose.model('FlashcardDeck', flashcardDeckSchema);
 export default FlashcardDeck;

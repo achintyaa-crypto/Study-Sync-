@@ -32,12 +32,16 @@ const generateFallbackEmbedding = (text) => {
 };
 
 /**
- * Generate dense semantic embedding vector for a given text
+ * Generate an embedding and report where it came from.
+ *   source 'huggingface' -> real sentence embedding (384 dims for all-MiniLM-L6-v2)
+ *   source 'fallback'    -> deterministic 128-dim hashed bag-of-words (NOT semantic)
+ * The two kinds have different dimensions and different meaning, so they must never be
+ * compared with each other. Callers should check `source` / vector length.
  */
-export const generateEmbedding = async (text) => {
+export const generateEmbeddingDetailed = async (text) => {
   const cleanText = (text || '').trim().slice(0, 1000);
   if (!cleanText) {
-    return generateFallbackEmbedding('');
+    return { vector: generateFallbackEmbedding(''), source: 'fallback' };
   }
 
   const apiKey = process.env.HUGGINGFACE_API_KEY;
@@ -60,30 +64,37 @@ export const generateEmbedding = async (text) => {
       );
 
       if (Array.isArray(response.data) && typeof response.data[0] === 'number') {
-        return response.data;
+        return { vector: response.data, source: 'huggingface' };
       } else if (Array.isArray(response.data) && Array.isArray(response.data[0])) {
-        return response.data[0];
+        return { vector: response.data[0], source: 'huggingface' };
       }
     } catch (error) {
       console.warn(`[EmbeddingService] HF API fallback invoked: ${error.response?.data?.error || error.message}`);
     }
   }
 
-  return generateFallbackEmbedding(cleanText);
+  return { vector: generateFallbackEmbedding(cleanText), source: 'fallback' };
 };
 
+/** Backwards compatible helper: just the vector. */
+export const generateEmbedding = async (text) => (await generateEmbeddingDetailed(text)).vector;
+
 /**
- * Compute Cosine Similarity between two vectors
+ * Compute cosine similarity between two vectors of the SAME dimension.
+ * Empty/zero vectors give 0. A dimension mismatch throws instead of silently
+ * truncating to the shorter vector (which produced meaningless scores).
  */
 export const cosineSimilarity = (vecA, vecB) => {
   if (!vecA || !vecB || vecA.length === 0 || vecB.length === 0) return 0;
-  const length = Math.min(vecA.length, vecB.length);
+  if (vecA.length !== vecB.length) {
+    throw new RangeError(`cosineSimilarity: dimension mismatch (${vecA.length} vs ${vecB.length})`);
+  }
 
   let dotProduct = 0;
   let normA = 0;
   let normB = 0;
 
-  for (let i = 0; i < length; i++) {
+  for (let i = 0; i < vecA.length; i++) {
     dotProduct += vecA[i] * vecB[i];
     normA += vecA[i] * vecA[i];
     normB += vecB[i] * vecB[i];
