@@ -1,7 +1,7 @@
 {
   "name": "studysync-server",
   "version": "1.0.0",
-  "description": "Backend API for StudySync Platform - Notes, Courses, Spaced Repetition, AI Tutor, and Semantic Search",
+  "description": "Backend API for StudySync: notes, courses, auth, keyword search with optional embedding re-rank, template-based tutor",
   "main": "src/server.js",
   "type": "module",
   "scripts": {
@@ -14,8 +14,6 @@
     "studysync",
     "express",
     "mongodb",
-    "ai",
-    "semantic-search",
     "huggingface",
     "pdf-parse"
   ],

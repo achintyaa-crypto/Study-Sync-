@@ -1,7 +1,7 @@
 {
   "name": "studysync-platform",
   "version": "1.0.0",
-  "description": "StudySync - Full-Stack Collaborative Educational Platform with AI Semantic Search, Spaced Repetition, Pomodoro Sync, and Document Hub",
+  "description": "StudySync - full-stack study platform: shared course notes with keyword search, browser-based study tools and a template-based tutor",
   "private": true,
   "type": "module",
   "scripts": {
@@ -48,9 +48,6 @@
     "express",
     "mongodb",
     "huggingface",
-    "ai",
-    "semantic-search",
-    "spaced-repetition",
     "pomodoro"
   ],
   "author": "Achintya Anand",
