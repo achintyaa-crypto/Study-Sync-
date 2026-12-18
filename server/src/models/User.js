@@ -15,10 +15,9 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [
-        /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
-        'Please provide a valid email'
-      ]
+      maxlength: [254, 'Email cannot exceed 254 characters'],
+      // Linear-time pattern: the previous one had nested quantifiers (ReDoS) and rejected TLDs longer than 3 chars.
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please provide a valid email']
     },
     password: {
       type: String,
