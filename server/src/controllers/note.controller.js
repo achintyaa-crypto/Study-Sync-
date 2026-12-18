@@ -8,25 +8,79 @@ import { extractTextFromFile } from '../services/documentService.js';
 import { generateEmbedding } from '../services/embeddingService.js';
 import { checkDuplicate } from '../services/duplicateService.js';
 import { hybridSearchNotes } from '../services/searchService.js';
+import { removeTempFile } from '../middleware/uploadMiddleware.js';
+import { HttpError, isNonEmptyString } from '../utils/validate.js';
+
+const COURSE_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,19}$/;
+
+// Returns { error } or { value } with cleaned, typed fields.
+const parseNoteInput = (body) => {
+  const { title, courseCode, courseTitle, department, semester, description, tags, content } = body;
+
+  if (!title || !courseCode || !description) {
+    return { error: 'Please provide Title, Course Code, and Description' };
+  }
+  if (!isNonEmptyString(title, 150)) return { error: 'Title must be text of at most 150 characters' };
+  if (typeof courseCode !== 'string' || !COURSE_CODE_RE.test(courseCode.trim())) {
+    return { error: 'Course code must be 1-20 letters, digits, spaces, dots, hyphens or underscores' };
+  }
+  if (!isNonEmptyString(description, 2000)) return { error: 'Description must be text of at most 2000 characters' };
+  if (courseTitle !== undefined && (typeof courseTitle !== 'string' || courseTitle.length > 200)) return { error: 'Invalid course title' };
+  if (department !== undefined && !isNonEmptyString(department, 100)) return { error: 'Invalid department' };
+  if (content !== undefined && (typeof content !== 'string' || content.length > 20000)) return { error: 'Content must be text of at most 20000 characters' };
+
+  let parsedSemester = 1;
+  if (semester !== undefined && semester !== '') {
+    parsedSemester = Number(semester);
+    if (!Number.isInteger(parsedSemester) || parsedSemester < 1 || parsedSemester > 12) {
+      return { error: 'Semester must be a whole number between 1 and 12' };
+    }
+  }
+
+  let parsedTags = [];
+  if (Array.isArray(tags)) {
+    parsedTags = tags;
+  } else if (typeof tags === 'string') {
+    parsedTags = tags.split(',');
+  } else if (tags !== undefined) {
+    return { error: 'Tags must be a comma separated string' };
+  }
+  if (!parsedTags.every((t) => typeof t === 'string')) return { error: 'Tags must be text' };
+  parsedTags = parsedTags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+  if (parsedTags.length > 20 || parsedTags.some((t) => t.length > 40)) {
+    return { error: 'At most 20 tags of up to 40 characters each' };
+  }
+
+  return {
+    value: {
+      title: title.trim(),
+      courseCode: courseCode.trim().toUpperCase(),
+      courseTitle: courseTitle || '',
+      department: department ? department.trim() : 'Computer Science',
+      semester: parsedSemester,
+      description: description.trim(),
+      content: content || '',
+      tags: parsedTags
+    }
+  };
+};
 
 // @desc    Create new study note / upload resource
 // @route   POST /api/notes
 export const createNote = async (req, res, next) => {
+  let responseBody;
   try {
-    const { title, courseCode, courseTitle, department, semester, description, tags, content } = req.body;
-
-    if (!title || !courseCode || !description) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide Title, Course Code, and Description'
-      });
+    const parsed = parseNoteInput(req.body);
+    if (parsed.error) {
+      throw new HttpError(400, parsed.error);
     }
+    const input = parsed.value;
 
     let fileUrl = '';
     let fileName = '';
     let fileType = 'text';
     let fileSize = 0;
-    let extractedText = content || '';
+    let extractedText = input.content;
 
     // Handle File Upload if provided
     if (req.file) {
@@ -34,48 +88,41 @@ export const createNote = async (req, res, next) => {
       fileType = path.extname(req.file.originalname).replace('.', '').toLowerCase();
       fileSize = req.file.size;
 
-      // Extract text content for semantic indexing
+      // Upload to Cloudinary for cloud persistence. There is no local fallback: the temp
+      // file is deleted after this request, so a local URL would just be a dead link.
+      const cloudResult = await uploadToCloudinary(req.file.path);
+      if (!cloudResult || !cloudResult.url) {
+        throw new HttpError(502, 'File storage is unavailable or not configured, so the file could not be saved. Nothing was published.');
+      }
+      fileUrl = cloudResult.url;
+
+      // Extract text content for indexing
       const parsedText = await extractTextFromFile(req.file.path, fileType);
       if (parsedText) {
         extractedText += '\n' + parsedText.slice(0, 5000);
       }
-
-      // Upload to Cloudinary for cloud persistence
-      const cloudResult = await uploadToCloudinary(req.file.path);
-      if (cloudResult && cloudResult.url) {
-        fileUrl = cloudResult.url;
-      } else {
-        // Local fallback URL
-        fileUrl = `/uploads/${req.file.filename}`;
-      }
     }
 
-    // Generate AI Semantic Embedding
-    const textToIndex = `${title} ${courseCode} ${description} ${extractedText.slice(0, 1500)}`;
+    // Generate embedding (Hugging Face MiniLM if configured, otherwise the local hashing fallback)
+    const textToIndex = `${input.title} ${input.courseCode} ${input.description} ${extractedText.slice(0, 1500)}`;
     const embedding = await generateEmbedding(textToIndex);
 
-    // Duplicate Check
-    const duplicateCheck = await checkDuplicate(embedding, courseCode);
-
-    const parsedTags = Array.isArray(tags)
-      ? tags
-      : typeof tags === 'string'
-      ? tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
-      : [];
+    // Duplicate Check (bounded scan of this course's notes, see duplicateService)
+    const duplicateCheck = await checkDuplicate(embedding, input.courseCode);
 
     const note = await Note.create({
-      title,
-      courseCode: courseCode.toUpperCase(),
-      courseTitle: courseTitle || '',
-      department: department || 'Computer Science',
-      semester: semester ? parseInt(semester, 10) : 1,
-      description,
+      title: input.title,
+      courseCode: input.courseCode,
+      courseTitle: input.courseTitle,
+      department: input.department,
+      semester: input.semester,
+      description: input.description,
       content: extractedText.slice(0, 10000),
       fileUrl,
       fileName,
       fileType,
       fileSize,
-      tags: parsedTags,
+      tags: input.tags,
       author: req.user.id,
       embedding
     });
@@ -83,17 +130,25 @@ export const createNote = async (req, res, next) => {
     // Reward contributor points
     await User.findByIdAndUpdate(req.user.id, { $inc: { reputationPoints: 20 } });
 
-    res.status(201).json({
+    // Do not ship the embedding vector back to the client.
+    const noteJson = note.toObject();
+    delete noteJson.embedding;
+
+    responseBody = {
       success: true,
       message: 'Study resource published successfully',
-      note,
+      note: noteJson,
       duplicateWarning: duplicateCheck.isDuplicate
         ? `Note: Similar content found in '${duplicateCheck.similarNote?.title}' (${Math.round(duplicateCheck.highestSimilarity * 100)}% match)`
         : null
-    });
+    };
   } catch (error) {
-    next(error);
+    // Remove the temp upload on every failure path, before responding.
+    await removeTempFile(req.file);
+    return next(error);
   }
+  await removeTempFile(req.file);
+  res.status(201).json(responseBody);
 };
 
 // @desc    Get all study notes with hybrid semantic search and filters

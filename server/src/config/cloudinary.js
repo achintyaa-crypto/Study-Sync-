@@ -9,6 +9,10 @@ cloudinary.config({
   secure: true
 });
 
+/**
+ * Upload a local file to Cloudinary. Returns null when the upload fails or Cloudinary is
+ * not configured; callers must treat null as "file not stored" (there is no local fallback).
+ */
 export const uploadToCloudinary = async (filePath, folder = 'studysync_resources') => {
   try {
     const result = await cloudinary.uploader.upload(filePath, {
@@ -24,7 +28,7 @@ export const uploadToCloudinary = async (filePath, folder = 'studysync_resources
       bytes: result.bytes
     };
   } catch (error) {
-    console.error('[Cloudinary] Upload failed, falling back to local storage:', error.message);
+    console.error('[Cloudinary] Upload failed:', error.message);
     return null;
   }
 };
