@@ -1,5 +1,6 @@
 import Course from '../models/Course.js';
 import Note from '../models/Note.js';
+import { isNonEmptyString } from '../utils/validate.js';
 
 // @desc    Get all courses with notes count
 // @route   GET /api/courses
@@ -44,6 +45,10 @@ export const createCourse = async (req, res, next) => {
         success: false,
         message: 'Code, title, and department are required'
       });
+    }
+
+    if (!isNonEmptyString(code, 20) || !isNonEmptyString(title, 200) || !isNonEmptyString(department, 100)) {
+      return res.status(400).json({ success: false, message: 'Invalid code, title or department' });
     }
 
     const existingCourse = await Course.findOne({ code: code.toUpperCase() });

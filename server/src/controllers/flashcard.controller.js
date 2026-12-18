@@ -1,4 +1,10 @@
 import FlashcardDeck from '../models/Flashcard.js';
+import { isNonEmptyString } from '../utils/validate.js';
+
+const MASTERY_LEVELS = ['new', 'review', 'mastered'];
+const MAX_CARDS_PER_DECK = 200;
+
+const canModifyDeck = (deck, user) => deck.createdBy.toString() === user.id || user.role === 'admin';
 
 // Seed default starter flashcard decks if empty
 export const seedDefaultDecks = async (userId) => {
@@ -72,12 +78,40 @@ export const createDeck = async (req, res, next) => {
       });
     }
 
+    if (!isNonEmptyString(title, 150)) {
+      return res.status(400).json({ success: false, message: 'Deck title must be a string of at most 150 characters' });
+    }
+    if (cards.length > MAX_CARDS_PER_DECK) {
+      return res.status(400).json({ success: false, message: `A deck can hold at most ${MAX_CARDS_PER_DECK} cards` });
+    }
+    const cleanCards = [];
+    for (const card of cards) {
+      if (!card || !isNonEmptyString(card.question, 1000) || !isNonEmptyString(card.answer, 2000)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Every card needs a question (max 1000 chars) and an answer (max 2000 chars)'
+        });
+      }
+      if (card.mastery !== undefined && !MASTERY_LEVELS.includes(card.mastery)) {
+        return res.status(400).json({ success: false, message: `Card mastery must be one of: ${MASTERY_LEVELS.join(', ')}` });
+      }
+      cleanCards.push({ question: card.question, answer: card.answer, mastery: card.mastery });
+    }
+    for (const [label, value, max] of [['subject', subject, 100], ['courseCode', courseCode, 20], ['description', description, 1000]]) {
+      if (value !== undefined && value !== '' && !isNonEmptyString(value, max)) {
+        return res.status(400).json({ success: false, message: `Invalid ${label}` });
+      }
+    }
+    if (isPublic !== undefined && typeof isPublic !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'isPublic must be true or false' });
+    }
+
     const deck = await FlashcardDeck.create({
       title,
       subject: subject || 'General',
       courseCode: courseCode ? courseCode.toUpperCase() : '',
       description: description || '',
-      cards,
+      cards: cleanCards,
       isPublic: isPublic !== undefined ? isPublic : true,
       createdBy: req.user.id
     });
@@ -97,10 +131,18 @@ export const createDeck = async (req, res, next) => {
 export const updateCardMastery = async (req, res, next) => {
   try {
     const { mastery } = req.body;
+    if (mastery !== undefined && !MASTERY_LEVELS.includes(mastery)) {
+      return res.status(400).json({ success: false, message: `Mastery must be one of: ${MASTERY_LEVELS.join(', ')}` });
+    }
     const deck = await FlashcardDeck.findById(req.params.deckId);
 
     if (!deck) {
       return res.status(404).json({ success: false, message: 'Deck not found' });
+    }
+
+    // Ownership check: only the deck owner (or an admin) may change card state.
+    if (!canModifyDeck(deck, req.user)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to modify this deck' });
     }
 
     const card = deck.cards.id(req.params.cardId);

@@ -1,4 +1,19 @@
 import Task from '../models/Task.js';
+import { isNonEmptyString } from '../utils/validate.js';
+
+const STATUSES = ['todo', 'in-progress', 'mastered'];
+const PRIORITIES = ['low', 'normal', 'urgent'];
+
+// Returns an error message for the first invalid field, or null. Only checks fields that are present.
+const validateTaskFields = ({ title, description, status, priority, courseCode, dueDate }) => {
+  if (title !== undefined && !isNonEmptyString(title, 120)) return 'Title must be a non-empty string of at most 120 characters';
+  if (description !== undefined && (typeof description !== 'string' || description.length > 2000)) return 'Description must be a string of at most 2000 characters';
+  if (status !== undefined && !STATUSES.includes(status)) return `Status must be one of: ${STATUSES.join(', ')}`;
+  if (priority !== undefined && !PRIORITIES.includes(priority)) return `Priority must be one of: ${PRIORITIES.join(', ')}`;
+  if (courseCode !== undefined && courseCode !== '' && !isNonEmptyString(courseCode, 20)) return 'Invalid courseCode';
+  if (dueDate !== undefined && dueDate !== null && dueDate !== '' && Number.isNaN(new Date(dueDate).getTime())) return 'Invalid dueDate';
+  return null;
+};
 
 // @desc    Get user's tasks
 // @route   GET /api/tasks
@@ -23,6 +38,10 @@ export const createTask = async (req, res, next) => {
 
     if (!title) {
       return res.status(400).json({ success: false, message: 'Task title is required' });
+    }
+    const invalid = validateTaskFields(req.body);
+    if (invalid) {
+      return res.status(400).json({ success: false, message: invalid });
     }
 
     const task = await Task.create({
@@ -50,6 +69,10 @@ export const createTask = async (req, res, next) => {
 export const updateTask = async (req, res, next) => {
   try {
     const { title, description, status, priority, dueDate } = req.body;
+    const invalid = validateTaskFields({ title, description, status, priority, dueDate });
+    if (invalid) {
+      return res.status(400).json({ success: false, message: invalid });
+    }
     let task = await Task.findById(req.params.id);
 
     if (!task) {
