@@ -46,7 +46,7 @@ export const Footer = () => {
               </span>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '20px' }}>
-              Seamless Learning for Brighter Futures. Empowering students worldwide with AI semantic resource sync, spaced repetition, and focus tools.
+              Seamless Learning for Brighter Futures. Empowering students worldwide with shared course notes, flashcards, and focus tools.
             </p>
             <div style={{ display: 'flex', gap: '14px', color: 'var(--text-muted)' }}>
               <a href="https://github.com" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}><Github size={18} /></a>

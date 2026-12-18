@@ -3,8 +3,8 @@ import { Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const features = [
-  'Upload PDFs, Word documents, Markdown and images for semantic indexing',
-  'AI semantic search that ranks notes by meaning, not just keywords',
+  'Upload PDFs, Word documents, Markdown and images with text extraction',
+  'Course-filtered note search ranked by upvotes and recency',
   'Spaced repetition flashcards with mastery tracking',
   'Pomodoro focus timer with browser-synthesised ambient soundscapes',
   'SyncAI tutor for concept breakdowns, quizzes and summaries',

@@ -69,7 +69,7 @@ export const HeroSection = () => {
                 maxWidth: '540px'
               }}
             >
-              A study workspace that combines AI semantic search over your course notes, spaced repetition flashcards, synchronized Pomodoro focus rooms, and concept breakdowns from an in-app tutor.
+              A study workspace for course notes with upvotes and comments, flashcards with mastery levels, a Pomodoro focus timer, a task board, and a template-based study tutor.
             </p>
 
             {/* Action CTAs */}
@@ -175,7 +175,7 @@ export const HeroSection = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem' }}>
                   <CheckCircle2 size={18} style={{ color: 'var(--accent-emerald)', flexShrink: 0 }} />
-                  <span>PDF text extraction and semantic indexing</span>
+                  <span>PDF text extraction and searchable notes</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem' }}>
                   <CheckCircle2 size={18} style={{ color: 'var(--accent-cyan)', flexShrink: 0 }} />

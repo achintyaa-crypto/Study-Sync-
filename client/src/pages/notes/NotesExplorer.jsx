@@ -60,7 +60,7 @@ export const NotesExplorer = () => {
           Explore Verified <span className="text-gradient">Study Resources</span>
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.6 }}>
-          Search lecture notes, formula sheets, and past exams indexed with semantic AI vector search.
+          Search lecture notes, formula sheets, and past exams searchable by title, tags and extracted text.
         </p>
       </div>
 
@@ -180,7 +180,7 @@ export const NotesExplorer = () => {
             })}
           </div>
 
-          {/* AI Semantic Search Status Tag */}
+          {/* Search status tag */}
           <div
             style={{
               display: 'inline-flex',
@@ -194,7 +194,7 @@ export const NotesExplorer = () => {
               fontSize: '0.82rem',
               fontWeight: 600
             }}
-            title="Semantic AI understands context and synonyms across documents"
+            title="Matches titles, tags and extracted text; ranks by upvotes and recency"
           >
             <span
               style={{
@@ -206,7 +206,7 @@ export const NotesExplorer = () => {
               }}
             />
             <Sparkles size={14} />
-            <span>AI Semantic Vectors Active</span>
+            <span>Smart ranking on</span>
           </div>
         </div>
       </div>
@@ -228,7 +228,7 @@ export const NotesExplorer = () => {
       {/* Resource Cards Grid */}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--accent-primary)', fontSize: '1.05rem', fontWeight: 600 }}>
-          ⚡ Searching knowledge base with semantic AI...
+          Searching notes...
         </div>
       ) : notes.length === 0 ? (
         <div className="glass-card" style={{ padding: '60px 20px', textAlign: 'center', borderRadius: 'var(--radius-xl)' }}>

@@ -3,8 +3,8 @@ import { ChevronDown } from 'lucide-react';
 
 const faqs = [
   {
-    q: 'How does AI Semantic Search work on StudySync?',
-    a: 'Unlike traditional keyword matchers that miss relevant notes if exact words differ, StudySync uses dense vector embeddings (MiniLM transformer models). When you search for "Graph shortest path", it automatically matches Dijkstra notes, BFS shortest reach summaries, and Bellman-Ford comparisons.'
+    q: 'How does note search work on StudySync?',
+    a: 'Search matches your words against note titles, descriptions, tags and extracted text, filtered by course, then ranks the matches by upvotes and recency. When embeddings are available, they are used to re-order the matches by similarity.'
   },
   {
     q: 'Can I upload my own handwritten notes and PDFs?',
