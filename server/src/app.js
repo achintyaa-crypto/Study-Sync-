@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
-import path from 'path';
+import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
 // Route imports
@@ -17,107 +17,151 @@ import statsRoutes from './routes/stats.routes.js';
 
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { connectDB } from './config/db.js';
+import { getAllowedOrigins, getJwtSecret, getRateLimitConfig } from './config/env.js';
 
 dotenv.config();
 
-const app = express();
+const makeLimiter = ({ windowMs, limit, message, skipSuccessfulRequests = false }) =>
+  rateLimit({
+    windowMs,
+    limit,
+    skipSuccessfulRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { success: false, message }
+  });
 
-// Trust proxy for reverse proxies (Vercel, Cloudflare, etc.)
-app.set('trust proxy', 1);
+/**
+ * Build the Express app. `rateLimits` can override the env-derived limits (used by tests).
+ *
+ * Known limit: express-rate-limit uses an in-memory store. On serverless hosts (Vercel)
+ * every function instance has its own counters, so the effective limit is per instance,
+ * not global. A shared store (e.g. Redis) would be needed for a hard guarantee.
+ */
+export const createApp = ({ rateLimits } = {}) => {
+  // Fail fast if the signing secret is missing (outside NODE_ENV=test).
+  getJwtSecret();
 
-// Serverless DB auto-connect middleware
-let isDbConnected = false;
-app.use(async (req, res, next) => {
-  if (!isDbConnected) {
+  const limits = { ...getRateLimitConfig(), ...rateLimits };
+  const app = express();
+
+  // Trust the first proxy hop (Vercel/Cloudflare) so req.ip is the real client IP.
+  // Set TRUST_PROXY=0 when running without a reverse proxy.
+  const trustProxy = process.env.TRUST_PROXY;
+  app.set('trust proxy', trustProxy === undefined || trustProxy === '' ? 1 : Number(trustProxy) || false);
+
+  // Normalize URL in serverless environments if /api prefix was stripped
+  app.use((req, res, next) => {
+    if (!req.url.startsWith('/api')) {
+      req.url = `/api${req.url}`;
+    }
+    next();
+  });
+
+  // Security Headers
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: false,
+      contentSecurityPolicy: false
+    })
+  );
+
+  // CORS: exact allowlist (CLIENT_URL, comma-separated). Requests without an Origin
+  // header (curl, server-to-server, same-origin) are not subject to CORS.
+  const allowedOrigins = getAllowedOrigins();
+  app.use(
+    cors({
+      origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization']
+    })
+  );
+
+  // Rate limiting: general per-IP limit plus stricter limits on credential endpoints.
+  app.use(
+    '/api',
+    makeLimiter({
+      windowMs: 15 * 60 * 1000,
+      limit: limits.general,
+      message: 'Too many requests from this IP, please try again after 15 minutes'
+    })
+  );
+  app.post(
+    '/api/auth/login',
+    makeLimiter({
+      windowMs: 15 * 60 * 1000,
+      limit: limits.login,
+      skipSuccessfulRequests: true, // only failed attempts count toward the brute-force limit
+      message: 'Too many login attempts, please try again after 15 minutes'
+    })
+  );
+  app.post(
+    '/api/auth/register',
+    makeLimiter({
+      windowMs: 60 * 60 * 1000,
+      limit: limits.register,
+      message: 'Too many accounts created from this IP, please try again later'
+    })
+  );
+  app.post(
+    '/api/auth/newsletter',
+    makeLimiter({
+      windowMs: 60 * 60 * 1000,
+      limit: limits.newsletter,
+      message: 'Too many subscription requests from this IP, please try again later'
+    })
+  );
+
+  // Body Parsers
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  // Logging
+  if (process.env.NODE_ENV === 'development') {
+    app.use(morgan('dev'));
+  }
+
+  // Health Check API (liveness; does not require the database)
+  app.get('/api/health', (req, res) => {
+    res.status(200).json({
+      status: 'online',
+      system: 'StudySync Platform API',
+      version: '1.0.0',
+      timestamp: new Date().toISOString(),
+      environment: process.env.NODE_ENV || 'development',
+      database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+    });
+  });
+
+  // Database connection for every other route. A failed attempt is not remembered:
+  // the next request simply tries again.
+  app.use('/api', async (req, res, next) => {
     try {
       await connectDB();
-      isDbConnected = true;
+      next();
     } catch (err) {
-      console.warn('[DB Connect Middleware Notice]:', err.message);
+      console.error('[DB Connect Middleware]:', err.message);
+      res.status(503).json({ success: false, message: 'Database unavailable, please try again shortly' });
     }
-  }
-  next();
-});
-
-// Security Headers
-app.use(
-  helmet({
-    crossOriginResourcePolicy: false,
-    contentSecurityPolicy: false
-  })
-);
-
-// CORS configuration
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-  process.env.CLIENT_URL
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, Postman)
-      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
-        callback(null, true);
-      } else {
-        callback(null, true); // Permissive in dev/preview
-      }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-  })
-);
-
-// Rate Limiting (General Protection)
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 1000,
-  message: { success: false, message: 'Too many requests from this IP, please try again after 15 minutes' }
-});
-app.use('/api', limiter);
-
-// Body Parsers
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
-
-// Logging
-if (process.env.NODE_ENV === 'development') {
-  app.use(morgan('dev'));
-}
-
-// Normalize URL in serverless environments if /api prefix was stripped
-app.use((req, res, next) => {
-  if (!req.url.startsWith('/api') && !req.url.startsWith('/uploads')) {
-    req.url = `/api${req.url}`;
-  }
-  next();
-});
-
-// Health Check API
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'online',
-    system: 'StudySync Platform API',
-    version: '1.0.0',
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development'
   });
-});
 
-// Mount Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/notes', noteRoutes);
-app.use('/api/courses', courseRoutes);
-app.use('/api/flashcards', flashcardRoutes);
-app.use('/api/tasks', taskRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/stats', statsRoutes);
+  // Mount Routes
+  app.use('/api/auth', authRoutes);
+  app.use('/api/notes', noteRoutes);
+  app.use('/api/courses', courseRoutes);
+  app.use('/api/flashcards', flashcardRoutes);
+  app.use('/api/tasks', taskRoutes);
+  app.use('/api/ai', aiRoutes);
+  app.use('/api/stats', statsRoutes);
 
-// Error Middleware
-app.use(notFound);
-app.use(errorHandler);
+  // Error Middleware
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+};
+
+const app = createApp();
 
 export default app;

@@ -5,6 +5,7 @@ import FlashcardDeck from './models/Flashcard.js';
 import User from './models/User.js';
 import Note from './models/Note.js';
 import { generateEmbedding } from './services/embeddingService.js';
+import { getJwtSecret } from './config/env.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -123,7 +124,13 @@ const seedInitialData = async () => {
 
 // Start Server
 const startServer = async () => {
-  await connectDB();
+  try {
+    getJwtSecret(); // fail fast on missing secret
+    await connectDB();
+  } catch (error) {
+    console.error(`[Startup] ${error.message}`);
+    process.exit(1);
+  }
   if (process.env.SEED_DEMO === 'true') {
     // Demo data is opt-in only. Never leave SEED_DEMO=true on a public deployment.
     await seedInitialData();
