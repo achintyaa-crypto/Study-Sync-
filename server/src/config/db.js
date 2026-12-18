@@ -28,7 +28,7 @@ export const connectDB = async () => {
     connectPromise = mongoose
       .connect(uri, {
         bufferCommands: false,
-        serverSelectionTimeoutMS: 5000
+        serverSelectionTimeoutMS: parseInt(process.env.MONGODB_TIMEOUT_MS || '5000', 10)
       })
       .then((instance) => {
         console.log(`[Database] MongoDB Connected: ${instance.connection.host}`);

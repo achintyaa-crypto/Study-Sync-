@@ -16,10 +16,11 @@ export const SEARCH_LIMITS = {
 // Fields that never belong in a list response (the client lists title/description/tags/author/counts).
 const LIST_PROJECTION = '-embedding -content';
 
+// `_id` is the final tie-breaker so skip/limit paging is deterministic.
 const DB_SORTS = {
-  upvotes: { upvotesCount: -1, createdAt: -1 },
-  newest: { createdAt: -1 },
-  views: { viewsCount: -1, createdAt: -1 }
+  upvotes: { upvotesCount: -1, createdAt: -1, _id: -1 },
+  newest: { createdAt: -1, _id: -1 },
+  views: { viewsCount: -1, createdAt: -1, _id: -1 }
 };
 export const ALLOWED_SORTS = ['relevance', ...Object.keys(DB_SORTS)];
 
