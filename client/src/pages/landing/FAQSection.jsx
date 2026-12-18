@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 const faqs = [
   {
     q: 'How does note search work on StudySync?',
-    a: 'Search matches your words against note titles, descriptions, tags and extracted text, filtered by course, then ranks the matches by upvotes and recency. When embeddings are available, they are used to re-order the matches by similarity.'
+    a: 'Search matches your words against note titles, descriptions, course codes and tags, filtered by course, then ranks the matches by upvotes and recency. When embeddings are available, they are used to re-order the matches by similarity.'
   },
   {
     q: 'Can I upload my own handwritten notes and PDFs?',

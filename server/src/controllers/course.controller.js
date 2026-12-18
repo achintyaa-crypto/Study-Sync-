@@ -89,8 +89,11 @@ export const getCourseByCode = async (req, res, next) => {
     }
 
     const notes = await Note.find({ courseCode: req.params.code.toUpperCase(), isApproved: true })
+      .select('-embedding -content')
       .populate('author', 'name university avatar')
-      .sort({ upvotesCount: -1 });
+      .sort({ upvotesCount: -1 })
+      .limit(50)
+      .lean();
 
     res.status(200).json({
       success: true,

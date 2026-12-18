@@ -110,7 +110,7 @@ export const NoteUpload = () => {
                   <Upload size={32} style={{ color: 'var(--accent-primary)', marginBottom: '10px' }} />
                   <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>Click or drag file here to attach</span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    PDFs are automatically processed to extract text so the note is searchable
+                    PDFs are automatically processed to extract text for the note preview
                   </span>
                 </>
               )}

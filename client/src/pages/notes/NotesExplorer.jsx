@@ -60,7 +60,7 @@ export const NotesExplorer = () => {
           Explore Verified <span className="text-gradient">Study Resources</span>
         </h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem', lineHeight: 1.6 }}>
-          Search lecture notes, formula sheets, and past exams searchable by title, tags and extracted text.
+          Search lecture notes, formula sheets, and past exams searchable by title, description, course and tags.
         </p>
       </div>
 
@@ -194,7 +194,7 @@ export const NotesExplorer = () => {
               fontSize: '0.82rem',
               fontWeight: 600
             }}
-            title="Matches titles, tags and extracted text; ranks by upvotes and recency"
+            title="Matches titles, descriptions, course and tags; ranks by upvotes and recency"
           >
             <span
               style={{

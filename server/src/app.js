@@ -46,9 +46,9 @@ export const createApp = ({ rateLimits } = {}) => {
   const app = express();
 
   // Trust the first proxy hop (Vercel/Cloudflare) so req.ip is the real client IP.
-  // Set TRUST_PROXY=0 when running without a reverse proxy.
+  // Default: 1 hop on Vercel, none elsewhere (so a client cannot spoof X-Forwarded-For); set TRUST_PROXY to override.
   const trustProxy = process.env.TRUST_PROXY;
-  app.set('trust proxy', trustProxy === undefined || trustProxy === '' ? 1 : Number(trustProxy) || false);
+  app.set('trust proxy', trustProxy === undefined || trustProxy === '' ? (process.env.VERCEL ? 1 : false) : Number(trustProxy) || false);
 
   // Normalize URL in serverless environments if /api prefix was stripped
   app.use((req, res, next) => {

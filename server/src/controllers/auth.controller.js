@@ -218,10 +218,18 @@ export const updateUserRole = async (req, res, next) => {
     if (typeof role !== 'string' || !ROLES.includes(role)) {
       return res.status(400).json({ success: false, message: `Role must be one of: ${ROLES.join(', ')}` });
     }
-    if (req.params.id === req.user.id) {
+    if (String(req.params.id).toLowerCase() === String(req.user.id).toLowerCase()) {
       return res.status(400).json({ success: false, message: 'Admins cannot change their own role' });
     }
 
+    const target = await User.findById(req.params.id).select('role');
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    // Never leave the system without an admin.
+    if (target.role === 'admin' && role !== 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
+      return res.status(400).json({ success: false, message: 'Cannot demote the last admin' });
+    }
     const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true, runValidators: true });
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });

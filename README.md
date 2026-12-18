@@ -61,7 +61,7 @@ npm run client      # Vite dev server on http://localhost:5173 (proxies /api)
 | `JWT_SECRET` | yes | Signing secret (≥ 32 random characters). The server **refuses to start** without it (no built-in fallback; only `NODE_ENV=test` uses a fixed test secret). |
 | `JWT_EXPIRE` | no | Token lifetime, default `7d`. |
 | `CLIENT_URL` | for cross-origin clients | Comma-separated list of allowed CORS origins, matched exactly (e.g. `https://app.example.com,http://localhost:5173`). Localhost dev origins are added automatically outside production. If the client is served from the same origin as the API, CORS is not involved. |
-| `TRUST_PROXY` | no | Number of proxy hops to trust for client IPs (default `1`, right for Vercel). Use `0` when not behind a proxy. |
+| `TRUST_PROXY` | no | Number of proxy hops to trust for client IPs (default `1` on Vercel, otherwise `0`, so a spoofed `X-Forwarded-For` cannot dodge rate limits). Set it explicitly when running behind your own reverse proxy. |
 | `RATE_LIMIT_MAX`, `LOGIN_RATE_LIMIT_MAX`, `REGISTER_RATE_LIMIT_MAX`, `NEWSLETTER_RATE_LIMIT_MAX` | no | Override rate limits (defaults below). |
 | `HUGGINGFACE_API_KEY`, `HUGGINGFACE_EMBEDDING_URL` | no | Enables embedding re-rank of search results. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | for file uploads | Without them, uploading a file fails with `502` (text-only notes still work). |
@@ -152,7 +152,7 @@ Seeds synthetic notes in an in-memory MongoDB and prints, from real measurements
 * No email verification or password reset flow; the register endpoint reveals whether an email is already registered.
 * Upvote counters are updated atomically per request but not inside a database transaction.
 * The duplicate check without a vector index is a bounded scan (300 notes per course).
-* The old `$text` index on notes was removed from the schema because search never used it. If your database already has it, you can drop it (`db.notes.dropIndexes()` lists the names). Mongoose creates the new indexes on startup.
+* The old `$text` index on notes was removed from the schema because search never used it. If your database already has it, you can drop it (list them with `db.notes.getIndexes()`, then `db.notes.dropIndex("<text index name>")`; do NOT use `dropIndexes()`, which drops every index). Mongoose creates the new indexes on startup.
 
 ---
 

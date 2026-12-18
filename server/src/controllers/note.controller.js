@@ -27,7 +27,7 @@ const parseNoteInput = (body) => {
   if (!isNonEmptyString(description, 2000)) return { error: 'Description must be text of at most 2000 characters' };
   if (courseTitle !== undefined && (typeof courseTitle !== 'string' || courseTitle.length > 200)) return { error: 'Invalid course title' };
   if (department !== undefined && !isNonEmptyString(department, 100)) return { error: 'Invalid department' };
-  if (content !== undefined && (typeof content !== 'string' || content.length > 20000)) return { error: 'Content must be text of at most 20000 characters' };
+  if (content !== undefined && (typeof content !== 'string' || content.length > 10000)) return { error: 'Content must be text of at most 10000 characters' };
 
   let parsedSemester = 1;
   if (semester !== undefined && semester !== '') {
